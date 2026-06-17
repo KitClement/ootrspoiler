@@ -21,6 +21,13 @@ import {
 } from "../data/dungeons";
 import { isMedallion, REWARD_SLOTS } from "../data/rewards";
 
+/** Reward code for an actual-dungeon code, from the parsed rewards box. */
+function rewardForDungeon(dungeonCode: string, rewards: string[]): string | null {
+  const slot = REWARD_SLOTS.findIndex((s) => s.dungeon === dungeonCode);
+  if (slot === -1) return null;
+  return rewards[slot] ?? null;
+}
+
 export interface GeneratedChip {
   /** Stable id, unique across the generated set. */
   chipId: string;
@@ -173,4 +180,68 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
   }
 
   return chips;
+}
+
+// ---------------------------------------------------------------------------
+// Per-dungeon breakdown (for the dungeon item-grid tracker). Unlike the merged
+// chip set, this keeps each dungeon's requirements separate and un-deduped.
+
+export interface ReqUnit {
+  /** Item ids; length 1 = single requirement, >1 = either/or. */
+  items: string[];
+  likelihood: Likelihood;
+}
+
+export interface DungeonRow {
+  /** Dungeon code, or "ganon" for the boss row. */
+  code: string;
+  name: string;
+  /** Reward code for this dungeon (null for Ganon). */
+  reward: string | null;
+  units: ReqUnit[];
+}
+
+export function buildDungeonBreakdown(input: BuildInput): DungeonRow[] {
+  const { entrances, dungeons, rewards, allDungeons } = input;
+  const rows: DungeonRow[] = [];
+
+  for (const code of requiredDungeons(rewards, allDungeons)) {
+    const dungeon = DUNGEONS[code];
+    if (!dungeon) continue;
+
+    const units: ReqUnit[] = [];
+    const push = (req: DungeonReq) =>
+      units.push({
+        items: Array.isArray(req.items) ? req.items : [req.items],
+        likelihood: req.likelihood,
+      });
+
+    // Entrance access first (you need to get there), then interior.
+    const slot = dungeons.indexOf(code);
+    if (slot !== -1) {
+      const entrance = DUNGEONS[entrances[slot]];
+      if (entrance) entrance.entrance.forEach(push);
+    }
+    dungeon.interior.forEach(push);
+
+    rows.push({
+      code,
+      name: dungeon.name,
+      reward: rewardForDungeon(code, rewards),
+      units,
+    });
+  }
+
+  // Ganon / win-condition row.
+  rows.push({
+    code: "ganon",
+    name: "Ganon",
+    reward: null,
+    units: BOSS_REQUIRED.map((id) => ({
+      items: [id],
+      likelihood: "always" as Likelihood,
+    })),
+  });
+
+  return rows;
 }

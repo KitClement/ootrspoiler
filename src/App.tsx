@@ -2,6 +2,8 @@ import { LayoutInput } from "./components/LayoutInput";
 import { RewardInput } from "./components/RewardInput";
 import { Toolbar } from "./components/Toolbar";
 import { RouteBoard } from "./components/RouteBoard";
+import { DungeonItemGrid } from "./components/DungeonItemGrid";
+import { EntranceLayout } from "./components/EntranceLayout";
 
 export default function App() {
   return (
@@ -23,6 +25,11 @@ export default function App() {
 
       <div className="my-4">
         <Toolbar />
+      </div>
+
+      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <DungeonItemGrid />
+        <EntranceLayout />
       </div>
 
       <RouteBoard />

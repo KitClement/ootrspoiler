@@ -41,3 +41,18 @@ export function isMedallion(code: string): boolean {
 export function rewardName(code: string): string {
   return REWARDS[code]?.name ?? code;
 }
+
+/** Display color for a reward code (medallion area color / stone teal). */
+export const REWARD_COLOR: Record<string, string> = {
+  fo: "#4caf50",
+  fi: "#e53935",
+  wa: "#1e88e5",
+  sh: "#7e57c2",
+  sp: "#fb8c00",
+  li: "#fdd835",
+  st: "#26a69a",
+};
+
+export function rewardColor(code: string): string {
+  return REWARD_COLOR[code] ?? "#94a3b8";
+}

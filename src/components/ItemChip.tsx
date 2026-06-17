@@ -1,8 +1,9 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ResolvedChip } from "../state/useChips";
-import { itemInitials, itemName } from "../data/items";
+import { itemName } from "../data/items";
 import { useTracker } from "../state/store";
+import { ItemIcon } from "./ItemIcon";
 
 const LIKELIHOOD_BADGE: Record<string, { text: string; cls: string } | null> = {
   always: null,
@@ -56,12 +57,11 @@ export function ItemChip({ chip }: { chip: ResolvedChip }) {
         title="Obtained"
       />
 
-      <div
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-slate-700 text-[10px] font-bold text-slate-200"
-        title={chip.sources.join(", ")}
-      >
-        {itemInitials(chip.itemId)}
-      </div>
+      <ItemIcon
+        itemId={chip.itemId}
+        obtained={chip.checked}
+        title={`${itemName(chip.itemId)} — ${chip.sources.join(", ")}`}
+      />
 
       <div className="min-w-0">
         <div

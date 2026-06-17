@@ -2,3 +2,7 @@ node_modules
 dist
 *.local
 .DS_Store
+
+# Source icon library (only the used subset is copied into public/icons/ by
+# scripts/copy-icons.sh and committed there).
+/Resources
