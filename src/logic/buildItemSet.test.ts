@@ -72,6 +72,33 @@ describe("buildItemSet", () => {
     expect(ids).toContain("hookshot");
   });
 
+  it("forces Silver Scale to Required when Gold Scale is needed", () => {
+    // Water required -> interior {iron-boots | gold-scale}. Gold Scale present
+    // means Silver Scale must be collected first.
+    const rewards = parseRewards("st st st st st st wa st st").codes;
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    const silver = chips.find((c) => c.itemId === "silver-scale");
+    expect(silver).toBeDefined();
+    expect(silver?.section).toBe("required");
+  });
+
+  it("forces lower Strength tiers to Required (Strength II -> Strength I)", () => {
+    const rewards = parseRewards("st st st st st st st st sp").codes; // Spirit
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    const s1 = chips.find((c) => c.itemId === "strength-1");
+    expect(s1?.section).toBe("required");
+  });
+
   it("drops an OR-group already guaranteed by an always single", () => {
     // Shadow required -> interior OR-group {bow,longshot,bombchu}. Bow is an
     // always boss item, so that OR-group should be suppressed.

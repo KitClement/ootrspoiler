@@ -52,21 +52,37 @@ export function DungeonItemGrid() {
     <section className="rounded-lg bg-slate-900/60 border border-slate-700 p-4">
       <h2 className="text-lg font-bold text-slate-100 mb-3">Dungeon Items</h2>
       <div className="flex flex-col gap-1.5">
-        {rows.map((row) => (
-          <div key={row.code} className="flex items-center gap-2">
-            <div
-              className="w-16 shrink-0 text-right text-sm font-bold uppercase"
-              style={{ color: row.reward ? rewardColor(row.reward) : "#f9a8a8" }}
-            >
-              {row.name}
+        {rows.map((row) => {
+          const always = row.units.filter((u) => u.likelihood === "always");
+          const maybe = row.units.filter((u) => u.likelihood !== "always");
+          return (
+            <div key={row.code} className="flex items-center gap-2">
+              <div
+                className="w-16 shrink-0 text-right text-sm font-bold uppercase"
+                style={{
+                  color: row.reward ? rewardColor(row.reward) : "#f9a8a8",
+                }}
+              >
+                {row.name}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {always.map((unit, i) => (
+                  <Unit key={`a${i}`} unit={unit} obtained={obtained} />
+                ))}
+                {maybe.length > 0 && (
+                  <span className="ml-1 flex flex-wrap items-center gap-1 border-l-2 border-slate-600 pl-2">
+                    <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                      if&nbsp;needed
+                    </span>
+                    {maybe.map((unit, i) => (
+                      <Unit key={`m${i}`} unit={unit} obtained={obtained} />
+                    ))}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
-              {row.units.map((unit, i) => (
-                <Unit key={i} unit={unit} obtained={obtained} />
-              ))}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <p className="mt-3 text-[11px] text-slate-500">
         Icons light up as you check items off in the route below. Faded items are

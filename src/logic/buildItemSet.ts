@@ -20,15 +20,17 @@ import {
   type Likelihood,
 } from "../data/dungeons";
 import { isMedallion, REWARD_SLOTS } from "../data/rewards";
-import { itemName } from "../data/items";
 
 /**
- * Progressive prerequisites: needing the key item implies also collecting the
- * value item(s) first (e.g. the Gold Scale upgrade requires the Silver Scale).
- * Each prerequisite gets its own chip so the racer remembers to grab it.
+ * Progressive prerequisites: an upgrade implies the lower tiers (you collect
+ * them in sequence), so each lower tier is itself required. Maps an item to its
+ * immediate predecessor; the chain is resolved transitively.
  */
-const PREREQUISITES: Record<string, string[]> = {
-  "gold-scale": ["silver-scale"],
+const PROGRESSIVE_PREREQ: Record<string, string> = {
+  "gold-scale": "silver-scale",
+  longshot: "hookshot",
+  "strength-2": "strength-1",
+  "strength-3": "strength-2",
 };
 
 /** Reward code for an actual-dungeon code, from the parsed rewards box. */
@@ -189,22 +191,29 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     }
   }
 
-  // Inject prerequisite chips (e.g. Silver Scale when Gold Scale is needed).
+  // Progressive prerequisites: needing an upgrade forces every lower tier into
+  // Required (you can't have the Gold Scale without the Silver Scale, etc.).
   const present = new Set(chips.map((c) => c.itemId));
-  for (const chip of [...chips]) {
-    for (const prereq of PREREQUISITES[chip.itemId] ?? []) {
-      if (present.has(prereq)) continue;
-      present.add(prereq);
-      // Required only if the trigger is itself guaranteed; otherwise conditional.
-      const likelihood: Likelihood = guaranteed.has(chip.itemId)
-        ? "always"
-        : "sometimes";
+  const forced = new Set<string>();
+  for (const id of present) {
+    let cur: string | undefined = PROGRESSIVE_PREREQ[id];
+    while (cur) {
+      forced.add(cur);
+      cur = PROGRESSIVE_PREREQ[cur];
+    }
+  }
+  for (const id of forced) {
+    const single = chips.find((c) => c.chipId === `s:${id}`);
+    if (single) {
+      single.section = "required";
+      single.likelihood = "always";
+    } else {
       chips.push({
-        chipId: `s:${prereq}`,
-        itemId: prereq,
-        section: likelihood === "always" ? "required" : "sometimes",
-        likelihood,
-        sources: [`Prerequisite of ${itemName(chip.itemId)}`],
+        chipId: `s:${id}`,
+        itemId: id,
+        section: "required",
+        likelihood: "always",
+        sources: ["Progressive prerequisite"],
       });
     }
   }

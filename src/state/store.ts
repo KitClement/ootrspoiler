@@ -22,6 +22,9 @@ export interface TrackerState {
   // Manually added item ids (chip id = `add:<itemId>`)
   addedItems: string[];
 
+  // Free-text routing notes (chip id = `note:<id>`)
+  notes: { id: string; text: string }[];
+
   // Per-chip user data, keyed by chipId
   chipMeta: Record<string, ChipMeta>;
 
@@ -35,6 +38,11 @@ export interface TrackerState {
   addItem: (itemId: string) => void;
   removeAddedItem: (itemId: string) => void;
 
+  // Note management
+  addNote: () => void;
+  setNoteText: (id: string, text: string) => void;
+  removeNote: (id: string) => void;
+
   // Per-chip updates
   toggleChecked: (chipId: string) => void;
   setLocation: (chipId: string, location: string) => void;
@@ -44,7 +52,6 @@ export interface TrackerState {
 
   // Bulk
   reset: () => void;
-  importState: (data: Partial<TrackerState>) => void;
 }
 
 function metaFor(
@@ -62,6 +69,7 @@ export const useTracker = create<TrackerState>()(
       rewardStr: "",
       allDungeons: false,
       addedItems: [],
+      notes: [],
       chipMeta: {},
 
       setEntranceStr: (v) => set({ entranceStr: v }),
@@ -82,6 +90,29 @@ export const useTracker = create<TrackerState>()(
           const { [chipId]: _removed, ...rest } = s.chipMeta;
           return {
             addedItems: s.addedItems.filter((id) => id !== itemId),
+            chipMeta: rest,
+          };
+        }),
+
+      addNote: () =>
+        set((s) => ({
+          notes: [
+            ...s.notes,
+            { id: `${Date.now()}-${s.notes.length}`, text: "" },
+          ],
+        })),
+
+      setNoteText: (id, text) =>
+        set((s) => ({
+          notes: s.notes.map((n) => (n.id === id ? { ...n, text } : n)),
+        })),
+
+      removeNote: (id) =>
+        set((s) => {
+          const chipId = `note:${id}`;
+          const { [chipId]: _removed, ...rest } = s.chipMeta;
+          return {
+            notes: s.notes.filter((n) => n.id !== id),
             chipMeta: rest,
           };
         }),
@@ -129,18 +160,9 @@ export const useTracker = create<TrackerState>()(
           rewardStr: "",
           allDungeons: false,
           addedItems: [],
+          notes: [],
           chipMeta: {},
         }),
-
-      importState: (data) =>
-        set((s) => ({
-          entranceStr: data.entranceStr ?? s.entranceStr,
-          dungeonStr: data.dungeonStr ?? s.dungeonStr,
-          rewardStr: data.rewardStr ?? s.rewardStr,
-          allDungeons: data.allDungeons ?? s.allDungeons,
-          addedItems: data.addedItems ?? s.addedItems,
-          chipMeta: data.chipMeta ?? s.chipMeta,
-        })),
     }),
     { name: "ootr-spoiler-tracker" },
   ),

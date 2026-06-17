@@ -52,5 +52,6 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`. Th
 Vite `base` defaults to `/ootrspoiler/`; override with `BASE_PATH=/ npm run build`
 for a root domain or Netlify. (Enable Pages → "GitHub Actions" in repo settings.)
 
-State is saved per-browser in `localStorage`; use **Export/Import** to move a race
-between devices.
+State is saved per-browser in `localStorage`. **Export** downloads a JSON backup
+of your own notes/progress. There is intentionally **no import** of any external
+file — race rules forbid loading spoiler data, so all entry is manual.

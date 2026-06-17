@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { ResolvedChip } from "../state/useChips";
+import type { ItemChipData } from "../state/useChips";
 import { itemName } from "../data/items";
 import { useTracker } from "../state/store";
 import { ItemIcon } from "./ItemIcon";
@@ -11,7 +11,7 @@ const LIKELIHOOD_BADGE: Record<string, { text: string; cls: string } | null> = {
   sometimes: { text: "sometimes", cls: "bg-slate-600/40 text-slate-300" },
 };
 
-export function ItemChip({ chip }: { chip: ResolvedChip }) {
+export function ItemChip({ chip }: { chip: ItemChipData }) {
   const toggleChecked = useTracker((s) => s.toggleChecked);
   const setLocation = useTracker((s) => s.setLocation);
   const removeAddedItem = useTracker((s) => s.removeAddedItem);

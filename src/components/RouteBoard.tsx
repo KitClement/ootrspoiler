@@ -18,9 +18,10 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useDroppable } from "@dnd-kit/core";
-import { useChips, type ResolvedChip } from "../state/useChips";
+import { useChips, type RouteItem } from "../state/useChips";
 import { useTracker, type Section } from "../state/store";
 import { ItemChip } from "./ItemChip";
+import { NoteChip } from "./NoteChip";
 import { itemName } from "../data/items";
 
 type Items = Record<Section, string[]>;
@@ -44,7 +45,7 @@ function SectionColumn({
 }: {
   section: Section;
   chipIds: string[];
-  chipMap: Map<string, ResolvedChip>;
+  chipMap: Map<string, RouteItem>;
 }) {
   const { setNodeRef } = useDroppable({ id: section });
   return (
@@ -67,7 +68,12 @@ function SectionColumn({
           )}
           {chipIds.map((id) => {
             const chip = chipMap.get(id);
-            return chip ? <ItemChip key={id} chip={chip} /> : null;
+            if (!chip) return null;
+            return chip.kind === "note" ? (
+              <NoteChip key={id} chip={chip} />
+            ) : (
+              <ItemChip key={id} chip={chip} />
+            );
           })}
         </div>
       </SortableContext>
@@ -80,7 +86,7 @@ export function RouteBoard() {
   const applyOrder = useTracker((s) => s.applyOrder);
 
   const chipMap = useMemo(() => {
-    const m = new Map<string, ResolvedChip>();
+    const m = new Map<string, RouteItem>();
     [...chips.required, ...chips.sometimes].forEach((c) => m.set(c.chipId, c));
     return m;
   }, [chips]);
@@ -191,7 +197,9 @@ export function RouteBoard() {
       <DragOverlay>
         {activeChip ? (
           <div className="rounded-lg border border-sky-500 bg-slate-800 px-3 py-2 text-sm text-slate-100 shadow-lg">
-            {itemName(activeChip.itemId)}
+            {activeChip.kind === "note"
+              ? activeChip.text || "Note"
+              : itemName(activeChip.itemId)}
           </div>
         ) : null}
       </DragOverlay>
