@@ -12,19 +12,22 @@ function Unit({
   obtained: Set<string>;
 }) {
   const dim = unit.likelihood !== "always";
+  const isGroup = unit.items.length > 1;
   return (
     <span
       className={`inline-flex items-center gap-0.5 rounded px-0.5 ${
-        dim ? "opacity-50" : ""
-      }`}
+        isGroup ? "bg-slate-700/30 ring-1 ring-slate-600/50" : ""
+      } ${dim ? "opacity-50" : ""}`}
       title={unit.likelihood !== "always" ? unit.likelihood : undefined}
     >
+      {isGroup && <span className="text-sm text-slate-500">(</span>}
       {unit.items.map((id, i) => (
         <Fragment key={id}>
           {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
           <ItemIcon itemId={id} obtained={obtained.has(id)} size={24} />
         </Fragment>
       ))}
+      {isGroup && <span className="text-sm text-slate-500">)</span>}
     </span>
   );
 }

@@ -20,6 +20,16 @@ import {
   type Likelihood,
 } from "../data/dungeons";
 import { isMedallion, REWARD_SLOTS } from "../data/rewards";
+import { itemName } from "../data/items";
+
+/**
+ * Progressive prerequisites: needing the key item implies also collecting the
+ * value item(s) first (e.g. the Gold Scale upgrade requires the Silver Scale).
+ * Each prerequisite gets its own chip so the racer remembers to grab it.
+ */
+const PREREQUISITES: Record<string, string[]> = {
+  "gold-scale": ["silver-scale"],
+};
 
 /** Reward code for an actual-dungeon code, from the parsed rewards box. */
 function rewardForDungeon(dungeonCode: string, rewards: string[]): string | null {
@@ -176,6 +186,26 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
           sources,
         });
       }
+    }
+  }
+
+  // Inject prerequisite chips (e.g. Silver Scale when Gold Scale is needed).
+  const present = new Set(chips.map((c) => c.itemId));
+  for (const chip of [...chips]) {
+    for (const prereq of PREREQUISITES[chip.itemId] ?? []) {
+      if (present.has(prereq)) continue;
+      present.add(prereq);
+      // Required only if the trigger is itself guaranteed; otherwise conditional.
+      const likelihood: Likelihood = guaranteed.has(chip.itemId)
+        ? "always"
+        : "sometimes";
+      chips.push({
+        chipId: `s:${prereq}`,
+        itemId: prereq,
+        section: likelihood === "always" ? "required" : "sometimes",
+        likelihood,
+        sources: [`Prerequisite of ${itemName(chip.itemId)}`],
+      });
     }
   }
 
