@@ -31,6 +31,21 @@ A dungeon is **required** when its reward is a medallion. Turn on **All Dungeons
 when stones are also required. Boss items (Magic, Bow, Light Arrows) are always
 required.
 
+## Visual trackers
+
+- **Dungeon Items** — one row per required dungeon (+ Ganon), showing the item
+  icons it needs. Icons are greyed until obtained and light up when you check the
+  item off in the route. `/` between icons means any one of them works.
+- **Entrance Layout** — the shuffled `entrance → dungeon` map, with the reward
+  behind each entrance shown as a medallion/stone icon; required rows are
+  highlighted.
+
+## Icons
+
+Item/reward art lives in `public/icons/{item,reward}/` as `<key>.png` (color) and
+`<key>-bw.png` (greyed). Only the used subset is committed; regenerate from the
+full source library with `bash scripts/copy-icons.sh` (reads `Resources/`).
+
 ## Hosting
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`. The
