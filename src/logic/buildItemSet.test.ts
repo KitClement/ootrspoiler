@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { buildItemSet, requiredDungeons } from "./buildItemSet";
+import { parseDungeonLayout, parseRewards } from "./parseLayout";
+
+// Vanilla entrance order; dungeons behind them are vanilla here for simplicity.
+const VANILLA = "dedojafofiwashspboicge";
+
+describe("parseLayout", () => {
+  it("chunks a concatenated string into 2-letter codes", () => {
+    expect(parseDungeonLayout(VANILLA).valid).toBe(true);
+    expect(parseDungeonLayout(VANILLA).codes).toHaveLength(11);
+  });
+
+  it("flags duplicates and unknown codes", () => {
+    const r = parseDungeonLayout("dedede");
+    expect(r.valid).toBe(false);
+    expect(r.errors.filter(Boolean).length).toBeGreaterThan(0);
+  });
+
+  it("rewards require 9 codes", () => {
+    expect(parseRewards("stfofifiwashsplili").valid).toBe(true); // 9 codes
+    expect(parseRewards("stst").valid).toBe(false);
+  });
+});
+
+describe("requiredDungeons", () => {
+  it("treats medallion-reward dungeons as required, stones as optional", () => {
+    // Free=st, Deku=st, Dodongo=st, Jabu=fo, Forest=fi, Fire=wa, Water=sh,
+    // Shadow=sp, Spirit=li  -> required = ja fo fi wa sh sp
+    const rewards = parseRewards("ststst fo fi wa sh sp li").codes;
+    expect(requiredDungeons(rewards, false).sort()).toEqual(
+      ["fi", "fo", "ja", "sh", "sp", "wa"].sort(),
+    );
+  });
+
+  it("includes stone dungeons when allDungeons is on", () => {
+    const rewards = parseRewards("ststst fo fi wa sh sp li").codes;
+    expect(requiredDungeons(rewards, true)).toContain("de");
+    expect(requiredDungeons(rewards, true)).toContain("do");
+  });
+});
+
+describe("buildItemSet", () => {
+  const entrances = parseDungeonLayout(VANILLA).codes;
+  const dungeons = parseDungeonLayout(VANILLA).codes;
+
+  it("always includes boss items", () => {
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards: [],
+      allDungeons: false,
+    });
+    const ids = chips.map((c) => c.itemId);
+    expect(ids).toContain("magic");
+    expect(ids).toContain("bow");
+    expect(ids).toContain("light-arrows");
+  });
+
+  it("folds entrance access reqs into a required dungeon", () => {
+    // Make Forest required (medallion in the Forest slot).
+    const rewards = parseRewards("st st st st fo st st st st").codes;
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    const ids = chips.map((c) => c.itemId);
+    // Forest interior: bow, strength-1; Forest entrance: hookshot
+    expect(ids).toContain("strength-1");
+    expect(ids).toContain("hookshot");
+  });
+
+  it("drops an OR-group already guaranteed by an always single", () => {
+    // Shadow required -> interior OR-group {bow,longshot,bombchu}. Bow is an
+    // always boss item, so that OR-group should be suppressed.
+    const rewards = parseRewards("st st st st st st st sh st").codes;
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    const orGroups = chips.filter((c) => c.orGroup?.includes("longshot"));
+    expect(orGroups.length).toBe(0);
+  });
+});
