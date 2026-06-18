@@ -117,6 +117,29 @@ describe("buildItemSet", () => {
     expect(s1?.section).toBe("required");
   });
 
+  it("records dungeon associations (always vs sometimes) on chips", () => {
+    const rewards = parseRewards("st st st st st st st st sp").codes; // Spirit
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    // Hookshot is always required for Spirit (interior + entrance option).
+    const hook = chips.find((c) => c.itemId === "hookshot");
+    expect(
+      hook?.associations.find((a) => a.dungeonCode === "sp")?.likelihood,
+    ).toBe("always");
+    // Boomerang is only sometimes required for Spirit.
+    const boom = chips.find((c) => c.itemId === "boomerang");
+    expect(
+      boom?.associations.find((a) => a.dungeonCode === "sp")?.likelihood,
+    ).toBe("sometimes");
+    // Magic associates with Ganon (boss).
+    const magic = chips.find((c) => c.itemId === "magic");
+    expect(magic?.associations.some((a) => a.dungeonCode === "ganon")).toBe(true);
+  });
+
   it("drops an OR-group already guaranteed by an always single", () => {
     // Shadow required -> interior OR-group {bow,longshot,bombchu}. Bow is an
     // always boss item, so that OR-group should be suppressed.

@@ -65,6 +65,7 @@ export function useChips(): ChipsBySection {
         section: "required" as Section,
         likelihood: "always" as const,
         sources: ["Added"],
+        associations: [],
       }));
 
     const itemChips: ItemChipData[] = [...generated, ...addedChips].map((c) => {

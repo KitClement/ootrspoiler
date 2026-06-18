@@ -29,6 +29,7 @@ export function Toolbar() {
       allDungeons: s.allDungeons,
       addedItems: s.addedItems,
       notes: s.notes,
+      sometimesEnabled: s.sometimesEnabled,
       chipMeta: s.chipMeta,
     };
     download(

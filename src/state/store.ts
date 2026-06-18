@@ -25,6 +25,10 @@ export interface TrackerState {
   // Free-text routing notes (chip id = `note:<id>`)
   notes: { id: string; text: string }[];
 
+  // Confirmed "sometimes" item->dungeon needs, keyed by `<itemId>@<dungeonCode>`.
+  // When true, the item shows in that dungeon's row of the Dungeon Items tracker.
+  sometimesEnabled: Record<string, boolean>;
+
   // Per-chip user data, keyed by chipId
   chipMeta: Record<string, ChipMeta>;
 
@@ -42,6 +46,9 @@ export interface TrackerState {
   addNote: () => void;
   setNoteText: (id: string, text: string) => void;
   removeNote: (id: string) => void;
+
+  // Toggle a "sometimes" item's need for a specific dungeon.
+  toggleSometimes: (itemId: string, dungeonCode: string) => void;
 
   // Per-chip updates
   toggleChecked: (chipId: string) => void;
@@ -61,6 +68,11 @@ function metaFor(
   return chipMeta[chipId] ?? { checked: false, location: "" };
 }
 
+/** Key for the sometimesEnabled map. */
+export function sometimesKey(itemId: string, dungeonCode: string): string {
+  return `${itemId}@${dungeonCode}`;
+}
+
 export const useTracker = create<TrackerState>()(
   persist(
     (set) => ({
@@ -70,6 +82,7 @@ export const useTracker = create<TrackerState>()(
       allDungeons: false,
       addedItems: [],
       notes: [],
+      sometimesEnabled: {},
       chipMeta: {},
 
       setEntranceStr: (v) => set({ entranceStr: v }),
@@ -117,6 +130,17 @@ export const useTracker = create<TrackerState>()(
           };
         }),
 
+      toggleSometimes: (itemId, dungeonCode) =>
+        set((s) => {
+          const key = `${itemId}@${dungeonCode}`;
+          return {
+            sometimesEnabled: {
+              ...s.sometimesEnabled,
+              [key]: !s.sometimesEnabled[key],
+            },
+          };
+        }),
+
       toggleChecked: (chipId) =>
         set((s) => {
           const prev = metaFor(s.chipMeta, chipId);
@@ -161,6 +185,7 @@ export const useTracker = create<TrackerState>()(
           allDungeons: false,
           addedItems: [],
           notes: [],
+          sometimesEnabled: {},
           chipMeta: {},
         }),
     }),

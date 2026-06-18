@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { useDungeonRows, useObtainedItems } from "../state/useTrackers";
 import { rewardColor } from "../data/rewards";
 import { ItemIcon } from "./ItemIcon";
+import { useTracker, sometimesKey } from "../state/store";
 import type { ReqUnit } from "../logic/buildItemSet";
 
 /** One AND-group: icons joined by "+", wrapped in parens when it has 2+ items. */
@@ -55,6 +56,7 @@ function Unit({ unit, obtained }: { unit: ReqUnit; obtained: Set<string> }) {
 export function DungeonItemGrid() {
   const rows = useDungeonRows();
   const obtained = useObtainedItems();
+  const sometimesEnabled = useTracker((s) => s.sometimesEnabled);
 
   // Only the Ganon row present means no dungeons are required yet.
   if (rows.length <= 1) {
@@ -74,7 +76,14 @@ export function DungeonItemGrid() {
       <div className="flex flex-col gap-1.5">
         {rows.map((row) => {
           const always = row.units.filter((u) => u.likelihood === "always");
-          const maybe = row.units.filter((u) => u.likelihood !== "always");
+          // Confirmed "sometimes" items (toggled on for this dungeon on the chips).
+          const enabled = [
+            ...new Set(
+              row.units
+                .filter((u) => u.likelihood !== "always")
+                .flatMap((u) => u.options.flat()),
+            ),
+          ].filter((id) => sometimesEnabled[sometimesKey(id, row.code)]);
           return (
             <div key={row.code} className="flex items-center gap-2">
               <div
@@ -89,13 +98,18 @@ export function DungeonItemGrid() {
                 {always.map((unit, i) => (
                   <Unit key={`a${i}`} unit={unit} obtained={obtained} />
                 ))}
-                {maybe.length > 0 && (
-                  <span className="ml-1 flex flex-wrap items-center gap-1 border-l-2 border-slate-600 pl-2">
-                    <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                      if&nbsp;needed
+                {enabled.length > 0 && (
+                  <span className="ml-1 flex flex-wrap items-center gap-1 border-l-2 border-amber-700/50 pl-2">
+                    <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-500/70">
+                      needed
                     </span>
-                    {maybe.map((unit, i) => (
-                      <Unit key={`m${i}`} unit={unit} obtained={obtained} />
+                    {enabled.map((id) => (
+                      <ItemIcon
+                        key={id}
+                        itemId={id}
+                        obtained={obtained.has(id)}
+                        size={24}
+                      />
                     ))}
                   </span>
                 )}
@@ -105,9 +119,10 @@ export function DungeonItemGrid() {
         })}
       </div>
       <p className="mt-3 text-[11px] text-slate-500">
-        Icons light up as you check items off in the route below. Faded items are
-        only sometimes required; “/” means any one of them works, “+” means all of
-        them together.
+        Always-needed items show automatically. Items only <em>sometimes</em>
+        required appear under “needed” once you enable them for this dungeon using
+        the toggles on their chip below. “/” means any one works, “+” means all
+        together. Icons light up as you check items off.
       </p>
     </section>
   );

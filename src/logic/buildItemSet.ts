@@ -44,6 +44,17 @@ function rewardForDungeon(dungeonCode: string, rewards: string[]): string | null
   return rewards[slot] ?? null;
 }
 
+export type AssocLikelihood = "always" | "sometimes";
+
+/** A dungeon (or Ganon) that needs this item, and how firmly. */
+export interface DungeonAssoc {
+  dungeonCode: string;
+  dungeonName: string;
+  /** Reward code of the dungeon (for coloring); null for Ganon. */
+  reward: string | null;
+  likelihood: AssocLikelihood;
+}
+
 export interface GeneratedChip {
   /** Stable id, unique across the generated set. */
   chipId: string;
@@ -54,6 +65,8 @@ export interface GeneratedChip {
   orGroup?: string[];
   /** Human labels describing why this item is needed (for tooltips). */
   sources: string[];
+  /** Dungeons/Ganon that need this item, split by always vs sometimes. */
+  associations: DungeonAssoc[];
 }
 
 /** OR-list where each option is an AND-group of item ids (all required). */
@@ -137,19 +150,45 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
   const { entrances, dungeons, rewards, allDungeons } = input;
   const units = new Map<string, Unit>();
 
+  // Per-item dungeon associations (always wins over sometimes for a given pair).
+  const assoc = new Map<string, Map<string, DungeonAssoc>>();
+  const recordAssoc = (
+    itemId: string,
+    code: string,
+    name: string,
+    reward: string | null,
+    lk: Likelihood,
+  ) => {
+    const al: AssocLikelihood = lk === "always" ? "always" : "sometimes";
+    let m = assoc.get(itemId);
+    if (!m) {
+      m = new Map();
+      assoc.set(itemId, m);
+    }
+    const ex = m.get(code);
+    if (!ex || (ex.likelihood === "sometimes" && al === "always")) {
+      m.set(code, { dungeonCode: code, dungeonName: name, reward, likelihood: al });
+    }
+  };
+
   // Boss / win-condition items (always).
   for (const itemId of BOSS_REQUIRED) {
     addReq(units, { items: itemId, likelihood: "always" }, "Ganon");
+    recordAssoc(itemId, "ganon", "Ganon", null, "always");
   }
 
   const required = requiredDungeons(rewards, allDungeons);
   for (const code of required) {
     const dungeon = DUNGEONS[code];
     if (!dungeon) continue;
+    const reward = rewardForDungeon(code, rewards);
 
     // Interior requirements of the actual dungeon.
     for (const req of dungeon.interior) {
       addReq(units, req, dungeon.name);
+      for (const atom of toOptions(req.items).flat()) {
+        recordAssoc(atom, code, dungeon.name, reward, req.likelihood);
+      }
     }
 
     // Access requirements of the entrance that leads to this dungeon
@@ -160,6 +199,10 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
       if (entrance) {
         for (const req of entrance.entrance) {
           addReq(units, req, `${entrance.name} entrance`);
+          // Entrance access is always needed to reach this dungeon.
+          for (const atom of toOptions(req.items).flat()) {
+            recordAssoc(atom, code, dungeon.name, reward, "always");
+          }
         }
       }
     }
@@ -196,7 +239,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     // Plain single requirement (also the source of "guaranteed") — always kept.
     if (isPlainSingle(unit.options)) {
       const itemId = unit.options[0][0];
-      addChip({ chipId: `s:${itemId}`, itemId, section, likelihood: unit.likelihood, sources });
+      addChip({ chipId: `s:${itemId}`, itemId, section, likelihood: unit.likelihood, sources, associations: [] });
       continue;
     }
 
@@ -209,7 +252,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     // flatten remaining options into a single OR-group of distinct items.
     const atoms = [...new Set(reduced.flat())].sort();
     if (atoms.length === 1) {
-      addChip({ chipId: `s:${atoms[0]}`, itemId: atoms[0], section, likelihood: unit.likelihood, sources });
+      addChip({ chipId: `s:${atoms[0]}`, itemId: atoms[0], section, likelihood: unit.likelihood, sources, associations: [] });
     } else {
       const groupKey = atoms.join("|");
       for (const itemId of atoms) {
@@ -220,6 +263,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
           likelihood: unit.likelihood,
           orGroup: atoms,
           sources,
+          associations: [],
         });
       }
     }
@@ -250,8 +294,19 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
         section: "required",
         likelihood: "always",
         sources: ["Progressive prerequisite"],
+        associations: [],
       });
     }
+  }
+
+  // Attach dungeon associations (always first, then by dungeon name).
+  const rank = (l: AssocLikelihood) => (l === "always" ? 0 : 1);
+  for (const chip of chips) {
+    chip.associations = [...(assoc.get(chip.itemId)?.values() ?? [])].sort(
+      (a, b) =>
+        rank(a.likelihood) - rank(b.likelihood) ||
+        a.dungeonName.localeCompare(b.dungeonName),
+    );
   }
 
   return chips;
