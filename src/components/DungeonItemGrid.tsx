@@ -2,8 +2,8 @@ import { Fragment } from "react";
 import { useDungeonRows, useObtainedItems } from "../state/useTrackers";
 import { rewardColor } from "../data/rewards";
 import { ItemIcon } from "./ItemIcon";
-import { useTracker, sometimesKey } from "../state/store";
-import type { ReqUnit } from "../logic/buildItemSet";
+import { useTracker, sometimesKey, orChoiceKey } from "../state/store";
+import { optionKey, optionsKey, type ReqUnit } from "../logic/buildItemSet";
 
 /** One AND-group: icons joined by "+", wrapped in parens when it has 2+ items. */
 function AndGroup({
@@ -30,25 +30,63 @@ function AndGroup({
   );
 }
 
-function Unit({ unit, obtained }: { unit: ReqUnit; obtained: Set<string> }) {
-  const dim = unit.likelihood !== "always";
-  const isOr = unit.options.length > 1;
+/**
+ * An always-required unit. A single option is shown as-is. A this-or-that
+ * (OR) group is pickable: click an option to commit to it for this dungeon —
+ * the chosen one stays lit, the rest dim. Until a choice is made all options
+ * show equally as "any one of".
+ */
+function AlwaysUnit({
+  unit,
+  code,
+  obtained,
+}: {
+  unit: ReqUnit;
+  code: string;
+  obtained: Set<string>;
+}) {
+  const setOrChoice = useTracker((s) => s.setOrChoice);
+  const chosen = useTracker(
+    (s) => s.orChoice[orChoiceKey(code, optionsKey(unit.options))],
+  );
+
+  if (unit.options.length <= 1) {
+    return <AndGroup items={unit.options[0] ?? []} obtained={obtained} paren={false} />;
+  }
+
+  const groupKey = optionsKey(unit.options);
   return (
-    <span
-      className={`inline-flex items-center gap-0.5 rounded px-0.5 ${
-        isOr ? "bg-slate-700/30 ring-1 ring-slate-600/50" : ""
-      } ${dim ? "opacity-50" : ""}`}
-      title={unit.likelihood !== "always" ? unit.likelihood : undefined}
-    >
-      {isOr && <span className="text-sm text-slate-500">(</span>}
-      {unit.options.map((opt, i) => (
-        <Fragment key={i}>
-          {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
-          {/* Inner parens only needed to disambiguate an AND-group among OR options */}
-          <AndGroup items={opt} obtained={obtained} paren={isOr} />
-        </Fragment>
-      ))}
-      {isOr && <span className="text-sm text-slate-500">)</span>}
+    <span className="inline-flex items-center gap-0.5 rounded px-0.5 bg-slate-700/30 ring-1 ring-slate-600/50">
+      <span className="text-sm text-slate-500">(</span>
+      {unit.options.map((opt, i) => {
+        const ok = optionKey(opt);
+        const isChosen = chosen === ok;
+        const dim = chosen != null && !isChosen;
+        return (
+          <Fragment key={ok}>
+            {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
+            <button
+              type="button"
+              onClick={() => setOrChoice(code, groupKey, ok)}
+              title={
+                isChosen
+                  ? "Chosen for this dungeon — click to clear"
+                  : "Pick this option for this dungeon"
+              }
+              className={`rounded transition-opacity ${
+                dim ? "opacity-30 hover:opacity-60" : "opacity-100"
+              } ${
+                isChosen
+                  ? "ring-1 ring-emerald-500/70 bg-emerald-900/30"
+                  : "hover:bg-slate-600/40"
+              }`}
+            >
+              <AndGroup items={opt} obtained={obtained} paren />
+            </button>
+          </Fragment>
+        );
+      })}
+      <span className="text-sm text-slate-500">)</span>
     </span>
   );
 }
@@ -76,7 +114,7 @@ export function DungeonItemGrid() {
       <div className="flex flex-col gap-1.5">
         {rows.map((row) => {
           const always = row.units.filter((u) => u.likelihood === "always");
-          // Confirmed "sometimes" items (toggled on for this dungeon on the chips).
+          // Items the user confirmed for this dungeon via the chip toggles.
           const enabled = [
             ...new Set(
               row.units
@@ -94,35 +132,34 @@ export function DungeonItemGrid() {
               >
                 {row.name}
               </div>
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {always.map((unit, i) => (
-                  <Unit key={`a${i}`} unit={unit} obtained={obtained} />
+                  <AlwaysUnit
+                    key={`a${i}`}
+                    unit={unit}
+                    code={row.code}
+                    obtained={obtained}
+                  />
                 ))}
-                {enabled.length > 0 && (
-                  <span className="ml-1 flex flex-wrap items-center gap-1 border-l-2 border-amber-700/50 pl-2">
-                    <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-500/70">
-                      needed
-                    </span>
-                    {enabled.map((id) => (
-                      <ItemIcon
-                        key={id}
-                        itemId={id}
-                        obtained={obtained.has(id)}
-                        size={24}
-                      />
-                    ))}
-                  </span>
-                )}
+                {enabled.map((id) => (
+                  <ItemIcon
+                    key={id}
+                    itemId={id}
+                    obtained={obtained.has(id)}
+                    size={24}
+                  />
+                ))}
               </div>
             </div>
           );
         })}
       </div>
       <p className="mt-3 text-[11px] text-slate-500">
-        Always-needed items show automatically. Items only <em>sometimes</em>
-        required appear under “needed” once you enable them for this dungeon using
-        the toggles on their chip below. “/” means any one works, “+” means all
-        together. Icons light up as you check items off.
+        Always-needed items show automatically. For a “this or that” group, click
+        the option you’ll use to commit to it. Items only <em>sometimes</em>{" "}
+        required appear once you turn them on for a dungeon using the toggles on
+        their chip below. “+” means all together. Icons light up as you check
+        items off.
       </p>
     </section>
   );

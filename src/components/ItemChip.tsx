@@ -117,7 +117,7 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
       {(alwaysFor.length > 0 || sometimesFor.length > 0) && (
         <div className="flex flex-wrap items-center gap-1 pl-8 text-[10px]">
           {alwaysFor.length > 0 && (
-            <span className="text-slate-500">for:</span>
+            <span className="text-slate-500">needed&nbsp;for:</span>
           )}
           {alwaysFor.map((a) => (
             <span
@@ -133,7 +133,9 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
           ))}
 
           {sometimesFor.length > 0 && (
-            <span className="ml-1 text-slate-500">if&nbsp;needed:</span>
+            <span className="ml-1 text-slate-500">
+              sometimes&nbsp;(tap&nbsp;to&nbsp;add):
+            </span>
           )}
           {sometimesFor.map((a) => {
             const on = !!sometimesEnabled[sometimesKey(chip.itemId, a.dungeonCode)];

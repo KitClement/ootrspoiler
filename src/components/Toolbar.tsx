@@ -30,6 +30,7 @@ export function Toolbar() {
       addedItems: s.addedItems,
       notes: s.notes,
       sometimesEnabled: s.sometimesEnabled,
+      orChoice: s.orChoice,
       chipMeta: s.chipMeta,
     };
     download(

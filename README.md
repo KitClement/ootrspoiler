@@ -35,14 +35,16 @@ required.
 
 - **Dungeon Items** — one row per required dungeon (+ Ganon), showing the item
   icons it needs. Icons are greyed until obtained and light up when you check the
-  item off in the route. `/` between icons means any one of them works, `+` means
-  all of them together. Always-needed items show automatically; items that are
-  only *sometimes* required appear under “needed” once you confirm them per
-  dungeon (see chip toggles below).
+  item off in the route. `+` between icons means all of them together. For a
+  "this or that" group (shown in parentheses), click the option you'll use to
+  commit to it — the chosen one stays lit and the rest dim. Always-needed items
+  show automatically; items that are only *sometimes* required appear once you
+  turn them on per dungeon (see chip toggles below).
 - **Chip dungeon tags** — each route chip lists the dungeons it's needed for:
-  `for:` (always) and `if needed:` (sometimes). Click a `if needed:` dungeon tag
-  to confirm that item is needed there for this seed; it then shows in that
-  dungeon's row of the Dungeon Items tracker.
+  `needed for:` (always) and `sometimes (tap to add):` (toggle buttons). Click a
+  sometimes dungeon tag to confirm that item is needed there for this seed; it
+  then shows in that dungeon's row of the Dungeon Items tracker. Toggling just
+  the member you'll use is how you pick among an either/or sometimes requirement.
 - **Entrance Layout** — the shuffled `entrance → dungeon` map, with the reward
   behind each entrance shown as a medallion/stone icon; required rows are
   highlighted.

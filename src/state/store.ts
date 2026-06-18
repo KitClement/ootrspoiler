@@ -29,6 +29,10 @@ export interface TrackerState {
   // When true, the item shows in that dungeon's row of the Dungeon Items tracker.
   sometimesEnabled: Record<string, boolean>;
 
+  // For an always-required "this-or-that" group, which option the user committed
+  // to for a given dungeon. Keyed by `<dungeonCode>::<groupKey>` -> option key.
+  orChoice: Record<string, string>;
+
   // Per-chip user data, keyed by chipId
   chipMeta: Record<string, ChipMeta>;
 
@@ -49,6 +53,10 @@ export interface TrackerState {
 
   // Toggle a "sometimes" item's need for a specific dungeon.
   toggleSometimes: (itemId: string, dungeonCode: string) => void;
+
+  // Pick (or clear, if already picked) which option of an always OR-group shows
+  // in a dungeon's Dungeon Items row.
+  setOrChoice: (dungeonCode: string, groupKey: string, optionKey: string) => void;
 
   // Per-chip updates
   toggleChecked: (chipId: string) => void;
@@ -73,6 +81,11 @@ export function sometimesKey(itemId: string, dungeonCode: string): string {
   return `${itemId}@${dungeonCode}`;
 }
 
+/** Key for the orChoice map (dungeon + which OR-group). */
+export function orChoiceKey(dungeonCode: string, groupKey: string): string {
+  return `${dungeonCode}::${groupKey}`;
+}
+
 export const useTracker = create<TrackerState>()(
   persist(
     (set) => ({
@@ -83,6 +96,7 @@ export const useTracker = create<TrackerState>()(
       addedItems: [],
       notes: [],
       sometimesEnabled: {},
+      orChoice: {},
       chipMeta: {},
 
       setEntranceStr: (v) => set({ entranceStr: v }),
@@ -141,6 +155,15 @@ export const useTracker = create<TrackerState>()(
           };
         }),
 
+      setOrChoice: (dungeonCode, groupKey, optionKey) =>
+        set((s) => {
+          const key = orChoiceKey(dungeonCode, groupKey);
+          const next = { ...s.orChoice };
+          if (next[key] === optionKey) delete next[key];
+          else next[key] = optionKey;
+          return { orChoice: next };
+        }),
+
       toggleChecked: (chipId) =>
         set((s) => {
           const prev = metaFor(s.chipMeta, chipId);
@@ -186,6 +209,7 @@ export const useTracker = create<TrackerState>()(
           addedItems: [],
           notes: [],
           sometimesEnabled: {},
+          orChoice: {},
           chipMeta: {},
         }),
     }),

@@ -90,11 +90,14 @@ export function toOptions(req: Req): Options {
   return req.map((opt) => (Array.isArray(opt) ? [...opt].sort() : [opt]));
 }
 
-function optionsKey(options: Options): string {
-  return options
-    .map((o) => o.join("+"))
-    .sort()
-    .join("|");
+/** Stable key for one OR option (AND-group of items). */
+export function optionKey(option: string[]): string {
+  return [...option].sort().join("+");
+}
+
+/** Stable key identifying a whole OR-group (all its options). */
+export function optionsKey(options: Options): string {
+  return options.map(optionKey).sort().join("|");
 }
 
 function addReq(units: Map<string, Unit>, req: DungeonReq, source: string): void {
