@@ -2,7 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ItemChipData } from "../state/useChips";
 import { itemName } from "../data/items";
-import { useTracker, sometimesKey } from "../state/store";
+import { useTracker, sometimesKey, orChoiceKey } from "../state/store";
 import { rewardColor } from "../data/rewards";
 import { ItemIcon } from "./ItemIcon";
 
@@ -18,6 +18,8 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
   const removeAddedItem = useTracker((s) => s.removeAddedItem);
   const toggleSometimes = useTracker((s) => s.toggleSometimes);
   const sometimesEnabled = useTracker((s) => s.sometimesEnabled);
+  const setOrChoice = useTracker((s) => s.setOrChoice);
+  const orChoice = useTracker((s) => s.orChoice);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: chip.chipId });
@@ -33,7 +35,14 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
     ?.filter((id) => id !== chip.itemId)
     .map(itemName);
 
-  const alwaysFor = chip.associations.filter((a) => a.likelihood === "always");
+  // Plain always-required dungeons (static), always "this or that" picks
+  // (radio-like per dungeon), and sometimes toggles.
+  const alwaysFor = chip.associations.filter(
+    (a) => a.likelihood === "always" && !a.pick,
+  );
+  const pickFor = chip.associations.filter(
+    (a) => a.likelihood === "always" && a.pick,
+  );
   const sometimesFor = chip.associations.filter((a) => a.likelihood === "sometimes");
 
   return (
@@ -114,7 +123,7 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
         )}
       </div>
 
-      {(alwaysFor.length > 0 || sometimesFor.length > 0) && (
+      {(alwaysFor.length > 0 || pickFor.length > 0 || sometimesFor.length > 0) && (
         <div className="flex flex-wrap items-center gap-1 pl-8 text-[10px]">
           {alwaysFor.length > 0 && (
             <span className="text-slate-500">needed&nbsp;for:</span>
@@ -131,6 +140,39 @@ export function ItemChip({ chip }: { chip: ItemChipData }) {
               {a.dungeonName}
             </span>
           ))}
+
+          {pickFor.length > 0 && (
+            <span className="ml-1 text-slate-500">
+              required&nbsp;(pick&nbsp;to&nbsp;use):
+            </span>
+          )}
+          {pickFor.map((a) => {
+            const key = orChoiceKey(a.dungeonCode, a.pick!.groupKey);
+            const on = orChoice[key] === a.pick!.optionKey;
+            const color = a.reward ? rewardColor(a.reward) : "#f9a8a8";
+            return (
+              <button
+                key={a.dungeonCode}
+                onClick={() =>
+                  setOrChoice(a.dungeonCode, a.pick!.groupKey, a.pick!.optionKey)
+                }
+                title={
+                  on
+                    ? `Chosen as ${a.dungeonName}'s option — click to clear`
+                    : `Use this as ${a.dungeonName}'s "this or that" option`
+                }
+                className="rounded px-1 py-0.5 font-semibold transition-colors"
+                style={{
+                  color: on ? "#0b0e14" : color,
+                  backgroundColor: on ? color : "transparent",
+                  border: `1px solid ${color}${on ? "" : "55"}`,
+                }}
+              >
+                {a.dungeonName}
+                {on ? " ✓" : ""}
+              </button>
+            );
+          })}
 
           {sometimesFor.length > 0 && (
             <span className="ml-1 text-slate-500">

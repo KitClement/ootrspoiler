@@ -5,8 +5,8 @@
 // A requirement is either a single item id, or an OR-group (array) where any one
 // member suffices. `likelihood` controls which section the chip lands in.
 //
-// Note: Bombchu may substitute for a Bomb Bag everywhere, so Bomb-Bag needs are
-// encoded as the OR-group ["bomb-bag", "bombchu"].
+// Note: Bombchu can substitute for a Bomb Bag in most spots, but the tracker
+// just shows Bomb Bag as the canonical "bombs" requirement (no parenthetical).
 
 import type { ItemDef } from "./items";
 
@@ -35,7 +35,7 @@ export interface DungeonDef {
   entrance: DungeonReq[];
 }
 
-const BOMBS: Req = ["bomb-bag", "bombchu"];
+const BOMBS: Req = "bomb-bag";
 
 export const DUNGEONS: Record<string, DungeonDef> = {
   de: {

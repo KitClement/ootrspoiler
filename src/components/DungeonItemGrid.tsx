@@ -32,9 +32,9 @@ function AndGroup({
 
 /**
  * An always-required unit. A single option is shown as-is. A this-or-that
- * (OR) group is pickable: click an option to commit to it for this dungeon —
- * the chosen one stays lit, the rest dim. Until a choice is made all options
- * show equally as "any one of".
+ * (OR) group is pickable: click an option to commit to it for this dungeon.
+ * Once an option is chosen the group collapses to just that item (click it to
+ * reopen the choice). Until then all options show side by side in parentheses.
  */
 function AlwaysUnit({
   unit,
@@ -55,31 +55,35 @@ function AlwaysUnit({
   }
 
   const groupKey = optionsKey(unit.options);
+
+  // Collapsed: only the chosen option shows; click to reopen the full choice.
+  const chosenOpt = unit.options.find((o) => optionKey(o) === chosen);
+  if (chosenOpt) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOrChoice(code, groupKey, chosen!)}
+        title="Chosen for this dungeon — click to change"
+        className="rounded ring-1 ring-emerald-500/70 bg-emerald-900/30 px-0.5"
+      >
+        <AndGroup items={chosenOpt} obtained={obtained} paren={false} />
+      </button>
+    );
+  }
+
   return (
     <span className="inline-flex items-center gap-0.5 rounded px-0.5 bg-slate-700/30 ring-1 ring-slate-600/50">
       <span className="text-sm text-slate-500">(</span>
       {unit.options.map((opt, i) => {
         const ok = optionKey(opt);
-        const isChosen = chosen === ok;
-        const dim = chosen != null && !isChosen;
         return (
           <Fragment key={ok}>
             {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
             <button
               type="button"
               onClick={() => setOrChoice(code, groupKey, ok)}
-              title={
-                isChosen
-                  ? "Chosen for this dungeon — click to clear"
-                  : "Pick this option for this dungeon"
-              }
-              className={`rounded transition-opacity ${
-                dim ? "opacity-30 hover:opacity-60" : "opacity-100"
-              } ${
-                isChosen
-                  ? "ring-1 ring-emerald-500/70 bg-emerald-900/30"
-                  : "hover:bg-slate-600/40"
-              }`}
+              title="Pick this option for this dungeon"
+              className="rounded hover:bg-slate-600/40"
             >
               <AndGroup items={opt} obtained={obtained} paren />
             </button>

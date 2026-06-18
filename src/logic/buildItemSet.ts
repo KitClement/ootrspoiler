@@ -53,6 +53,13 @@ export interface DungeonAssoc {
   /** Reward code of the dungeon (for coloring); null for Ganon. */
   reward: string | null;
   likelihood: AssocLikelihood;
+  /**
+   * Set when this item is one option of an always-required "this or that"
+   * group for the dungeon: the user picks which option to actually use. Keys
+   * match the Dungeon Items tracker (groupKey = optionsKey, optionKey = this
+   * option). Absent for plain singles and for sometimes requirements.
+   */
+  pick?: { groupKey: string; optionKey: string };
 }
 
 export interface GeneratedChip {
@@ -153,31 +160,59 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
   const { entrances, dungeons, rewards, allDungeons } = input;
   const units = new Map<string, Unit>();
 
-  // Per-item dungeon associations (always wins over sometimes for a given pair).
+  // Per-item dungeon associations. For a given (item, dungeon) pair we keep the
+  // most-definite category: a plain always-single beats an always OR-member
+  // (pick), which beats a sometimes requirement.
   const assoc = new Map<string, Map<string, DungeonAssoc>>();
-  const recordAssoc = (
-    itemId: string,
-    code: string,
-    name: string,
-    reward: string | null,
-    lk: Likelihood,
-  ) => {
-    const al: AssocLikelihood = lk === "always" ? "always" : "sometimes";
+  const catRank = (a: DungeonAssoc) =>
+    a.likelihood === "sometimes" ? 0 : a.pick ? 1 : 2;
+  const recordAssoc = (itemId: string, a: DungeonAssoc) => {
     let m = assoc.get(itemId);
     if (!m) {
       m = new Map();
       assoc.set(itemId, m);
     }
-    const ex = m.get(code);
-    if (!ex || (ex.likelihood === "sometimes" && al === "always")) {
-      m.set(code, { dungeonCode: code, dungeonName: name, reward, likelihood: al });
+    const ex = m.get(a.dungeonCode);
+    if (!ex || catRank(a) > catRank(ex)) m.set(a.dungeonCode, a);
+  };
+
+  // Record every atom of one requirement. Always OR-groups carry pick keys so
+  // the user can choose which option to use; sometimes/plain singles do not.
+  const recordReq = (
+    req: DungeonReq,
+    code: string,
+    name: string,
+    reward: string | null,
+    forceAlways = false,
+  ) => {
+    const options = toOptions(req.items);
+    const lk: AssocLikelihood =
+      forceAlways || req.likelihood === "always" ? "always" : "sometimes";
+    const isOr = options.length > 1;
+    const groupKey = optionsKey(options);
+    for (const opt of options) {
+      const ok = optionKey(opt);
+      for (const atom of opt) {
+        recordAssoc(atom, {
+          dungeonCode: code,
+          dungeonName: name,
+          reward,
+          likelihood: lk,
+          pick: isOr && lk === "always" ? { groupKey, optionKey: ok } : undefined,
+        });
+      }
     }
   };
 
   // Boss / win-condition items (always).
   for (const itemId of BOSS_REQUIRED) {
     addReq(units, { items: itemId, likelihood: "always" }, "Ganon");
-    recordAssoc(itemId, "ganon", "Ganon", null, "always");
+    recordAssoc(itemId, {
+      dungeonCode: "ganon",
+      dungeonName: "Ganon",
+      reward: null,
+      likelihood: "always",
+    });
   }
 
   const required = requiredDungeons(rewards, allDungeons);
@@ -189,9 +224,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     // Interior requirements of the actual dungeon.
     for (const req of dungeon.interior) {
       addReq(units, req, dungeon.name);
-      for (const atom of toOptions(req.items).flat()) {
-        recordAssoc(atom, code, dungeon.name, reward, req.likelihood);
-      }
+      recordReq(req, code, dungeon.name, reward);
     }
 
     // Access requirements of the entrance that leads to this dungeon
@@ -203,9 +236,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
         for (const req of entrance.entrance) {
           addReq(units, req, `${entrance.name} entrance`);
           // Entrance access is always needed to reach this dungeon.
-          for (const atom of toOptions(req.items).flat()) {
-            recordAssoc(atom, code, dungeon.name, reward, "always");
-          }
+          recordReq(req, code, dungeon.name, reward, true);
         }
       }
     }
@@ -302,14 +333,25 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     }
   }
 
-  // Attach dungeon associations (always first, then by dungeon name).
-  const rank = (l: AssocLikelihood) => (l === "always" ? 0 : 1);
+  // A "pick" association is moot when its OR-group is already satisfied for free
+  // by a guaranteed item (e.g. Spirit's entrance hookshot/requiem/epona when
+  // Hookshot is independently required) — drop those so they don't show.
+  const pickSatisfied = (a: DungeonAssoc) =>
+    a.pick != null &&
+    a.pick.groupKey
+      .split("|")
+      .flatMap((o) => o.split("+"))
+      .some((atom) => guaranteed.has(atom));
+
+  // Attach dungeon associations: plain-always, then always-picks, then
+  // sometimes; ties broken by dungeon name.
   for (const chip of chips) {
-    chip.associations = [...(assoc.get(chip.itemId)?.values() ?? [])].sort(
-      (a, b) =>
-        rank(a.likelihood) - rank(b.likelihood) ||
-        a.dungeonName.localeCompare(b.dungeonName),
-    );
+    chip.associations = [...(assoc.get(chip.itemId)?.values() ?? [])]
+      .filter((a) => !pickSatisfied(a))
+      .sort(
+        (a, b) =>
+          catRank(b) - catRank(a) || a.dungeonName.localeCompare(b.dungeonName),
+      );
   }
 
   return chips;

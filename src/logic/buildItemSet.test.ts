@@ -140,6 +140,22 @@ describe("buildItemSet", () => {
     expect(magic?.associations.some((a) => a.dungeonCode === "ganon")).toBe(true);
   });
 
+  it("marks an always this-or-that group member with pick keys", () => {
+    const rewards = parseRewards("st st st st st fi st st st").codes; // Fire
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    // Fire entrance is (Bolero / Hookshot / Hover Boots), always required.
+    const bolero = chips.find((c) => c.itemId === "bolero-of-fire");
+    const fire = bolero?.associations.find((a) => a.dungeonCode === "fi");
+    expect(fire?.likelihood).toBe("always");
+    expect(fire?.pick?.optionKey).toBe("bolero-of-fire");
+    expect(fire?.pick?.groupKey).toContain("hookshot");
+  });
+
   it("drops an OR-group already guaranteed by an always single", () => {
     // Shadow required -> interior OR-group {bow,longshot,bombchu}. Bow is an
     // always boss item, so that OR-group should be suppressed.
