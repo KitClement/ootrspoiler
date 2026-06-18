@@ -9,15 +9,19 @@
 //   - Boss items (Magic, Bow, Light Arrows) are always required.
 //   - "always" requirements -> Required section; "almostAlways"/"sometimes" ->
 //     Sometimes section.
-//   - Either/or requirements become separate chips that share an `orGroup`.
-//   - An OR-group is dropped if one of its members is already guaranteed by an
-//     "always" single requirement (you'll have it anyway).
+//   - A requirement is OR-of-AND: a list of options, each option one or more
+//     items that must all be held. Either/or options become separate chips that
+//     share an `orGroup`.
+//   - When building chips, items guaranteed by an "always" single requirement
+//     are pruned from options; an option that becomes empty satisfies the whole
+//     requirement, so it is dropped.
 
 import {
   BOSS_REQUIRED,
   DUNGEONS,
   type DungeonReq,
   type Likelihood,
+  type Req,
 } from "../data/dungeons";
 import { isMedallion, REWARD_SLOTS } from "../data/rewards";
 
@@ -52,9 +56,11 @@ export interface GeneratedChip {
   sources: string[];
 }
 
+/** OR-list where each option is an AND-group of item ids (all required). */
+export type Options = string[][];
+
 interface Unit {
-  /** Sorted item ids; length 1 = single, >1 = OR-group. */
-  items: string[];
+  options: Options;
   likelihood: Likelihood;
   sources: Set<string>;
 }
@@ -65,18 +71,23 @@ const LIKELIHOOD_RANK: Record<Likelihood, number> = {
   sometimes: 1,
 };
 
-function unitKey(items: string[]): string {
-  return items.length === 1 ? `s:${items[0]}` : `o:${items.join("|")}`;
+/** Normalize a requirement into OR-of-AND options, with each AND-group sorted. */
+export function toOptions(req: Req): Options {
+  if (typeof req === "string") return [[req]];
+  return req.map((opt) => (Array.isArray(opt) ? [...opt].sort() : [opt]));
 }
 
-function addReq(
-  units: Map<string, Unit>,
-  req: DungeonReq,
-  source: string,
-): void {
-  const items = (Array.isArray(req.items) ? [...req.items] : [req.items]).sort();
-  if (items.length === 0) return;
-  const key = unitKey(items);
+function optionsKey(options: Options): string {
+  return options
+    .map((o) => o.join("+"))
+    .sort()
+    .join("|");
+}
+
+function addReq(units: Map<string, Unit>, req: DungeonReq, source: string): void {
+  const options = toOptions(req.items);
+  if (options.length === 0) return;
+  const key = optionsKey(options);
   const existing = units.get(key);
   if (existing) {
     if (LIKELIHOOD_RANK[req.likelihood] > LIKELIHOOD_RANK[existing.likelihood]) {
@@ -85,7 +96,7 @@ function addReq(
     existing.sources.add(source);
   } else {
     units.set(key, {
-      items,
+      options,
       likelihood: req.likelihood,
       sources: new Set([source]),
     });
@@ -119,6 +130,9 @@ export function requiredDungeons(
   return out;
 }
 
+const isPlainSingle = (options: Options) =>
+  options.length === 1 && options[0].length === 1;
+
 export function buildItemSet(input: BuildInput): GeneratedChip[] {
   const { entrances, dungeons, rewards, allDungeons } = input;
   const units = new Map<string, Unit>();
@@ -142,8 +156,7 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     // (positional pairing: find the slot where the dungeon box equals `code`).
     const slot = dungeons.indexOf(code);
     if (slot !== -1) {
-      const entranceCode = entrances[slot];
-      const entrance = DUNGEONS[entranceCode];
+      const entrance = DUNGEONS[entrances[slot]];
       if (entrance) {
         for (const req of entrance.entrance) {
           addReq(units, req, `${entrance.name} entrance`);
@@ -152,44 +165,67 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
     }
   }
 
-  // Set of item ids guaranteed by an "always" single requirement.
+  // Items guaranteed by an "always" plain-single requirement.
   const guaranteed = new Set<string>();
   for (const unit of units.values()) {
-    if (unit.items.length === 1 && unit.likelihood === "always") {
-      guaranteed.add(unit.items[0]);
+    if (unit.likelihood === "always" && isPlainSingle(unit.options)) {
+      guaranteed.add(unit.options[0][0]);
     }
   }
 
-  const chips: GeneratedChip[] = [];
+  // Build chips, deduping by chipId (keep the highest likelihood / merge sources).
+  const chipMap = new Map<string, GeneratedChip>();
+  const addChip = (chip: GeneratedChip) => {
+    const existing = chipMap.get(chip.chipId);
+    if (!existing) {
+      chipMap.set(chip.chipId, chip);
+      return;
+    }
+    if (LIKELIHOOD_RANK[chip.likelihood] > LIKELIHOOD_RANK[existing.likelihood]) {
+      existing.likelihood = chip.likelihood;
+      existing.section = chip.section;
+    }
+    existing.sources = [...new Set([...existing.sources, ...chip.sources])];
+  };
+
   for (const unit of units.values()) {
     const section: GeneratedChip["section"] =
       unit.likelihood === "always" ? "required" : "sometimes";
     const sources = [...unit.sources];
 
-    if (unit.items.length === 1) {
-      chips.push({
-        chipId: `s:${unit.items[0]}`,
-        itemId: unit.items[0],
-        section,
-        likelihood: unit.likelihood,
-        sources,
-      });
+    // Plain single requirement (also the source of "guaranteed") — always kept.
+    if (isPlainSingle(unit.options)) {
+      const itemId = unit.options[0][0];
+      addChip({ chipId: `s:${itemId}`, itemId, section, likelihood: unit.likelihood, sources });
+      continue;
+    }
+
+    // Prune guaranteed items from each option; an emptied option means the whole
+    // requirement is already satisfied for free, so drop it.
+    const reduced = unit.options.map((o) => o.filter((a) => !guaranteed.has(a)));
+    if (reduced.some((o) => o.length === 0)) continue;
+
+    // With Magic/Bow always guaranteed, AND-groups reduce to singles in practice;
+    // flatten remaining options into a single OR-group of distinct items.
+    const atoms = [...new Set(reduced.flat())].sort();
+    if (atoms.length === 1) {
+      addChip({ chipId: `s:${atoms[0]}`, itemId: atoms[0], section, likelihood: unit.likelihood, sources });
     } else {
-      // Drop OR-groups already satisfied by a guaranteed single item.
-      if (unit.items.some((id) => guaranteed.has(id))) continue;
-      const groupKey = unit.items.join("|");
-      for (const itemId of unit.items) {
-        chips.push({
+      const groupKey = atoms.join("|");
+      for (const itemId of atoms) {
+        addChip({
           chipId: `o:${groupKey}:${itemId}`,
           itemId,
           section,
           likelihood: unit.likelihood,
-          orGroup: unit.items,
+          orGroup: atoms,
           sources,
         });
       }
     }
   }
+
+  const chips = [...chipMap.values()];
 
   // Progressive prerequisites: needing an upgrade forces every lower tier into
   // Required (you can't have the Gold Scale without the Silver Scale, etc.).
@@ -223,11 +259,12 @@ export function buildItemSet(input: BuildInput): GeneratedChip[] {
 
 // ---------------------------------------------------------------------------
 // Per-dungeon breakdown (for the dungeon item-grid tracker). Unlike the merged
-// chip set, this keeps each dungeon's requirements separate and un-deduped.
+// chip set, this keeps each dungeon's requirements separate, un-deduped, and
+// shows them verbatim (including compound "and" groups).
 
 export interface ReqUnit {
-  /** Item ids; length 1 = single requirement, >1 = either/or. */
-  items: string[];
+  /** OR-of-AND options. One option of one item = a plain single requirement. */
+  options: Options;
   likelihood: Likelihood;
 }
 
@@ -250,10 +287,7 @@ export function buildDungeonBreakdown(input: BuildInput): DungeonRow[] {
 
     const units: ReqUnit[] = [];
     const push = (req: DungeonReq) =>
-      units.push({
-        items: Array.isArray(req.items) ? req.items : [req.items],
-        likelihood: req.likelihood,
-      });
+      units.push({ options: toOptions(req.items), likelihood: req.likelihood });
 
     // Entrance access first (you need to get there), then interior.
     const slot = dungeons.indexOf(code);
@@ -277,7 +311,7 @@ export function buildDungeonBreakdown(input: BuildInput): DungeonRow[] {
     name: "Ganon",
     reward: null,
     units: BOSS_REQUIRED.map((id) => ({
-      items: [id],
+      options: [[id]],
       likelihood: "always" as Likelihood,
     })),
   });

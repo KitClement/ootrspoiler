@@ -12,8 +12,14 @@ import type { ItemDef } from "./items";
 
 export type Likelihood = "always" | "almostAlways" | "sometimes";
 
-/** A single item id, or an OR-group of item ids (any one suffices). */
-export type Req = string | string[];
+/**
+ * A requirement. Either a single item id, or an OR-list where each option is
+ * itself either a single item id or an AND-group (nested array, all required):
+ *   "bow"                            -> Bow
+ *   ["a", "b"]                       -> a OR b
+ *   ["bow", ["dins-fire", "magic"]]  -> Bow OR (Din's Fire AND Magic)
+ */
+export type Req = string | (string | string[])[];
 
 export interface DungeonReq {
   items: Req;
@@ -36,7 +42,9 @@ export const DUNGEONS: Record<string, DungeonDef> = {
     code: "de",
     name: "Deku",
     hasReward: true,
-    interior: [],
+    interior: [
+      { items: ["bow", ["dins-fire", "magic"]], likelihood: "sometimes" },
+    ],
     entrance: [{ items: "kokiri-sword", likelihood: "always" }],
   },
   do: {
@@ -86,7 +94,7 @@ export const DUNGEONS: Record<string, DungeonDef> = {
     name: "Water",
     hasReward: true,
     interior: [
-      { items: ["iron-boots", "gold-scale"], likelihood: "always" },
+      { items: "iron-boots", likelihood: "always" },
       { items: "hookshot", likelihood: "almostAlways" },
       { items: "bow", likelihood: "sometimes" },
       { items: "song-of-time", likelihood: "sometimes" },
@@ -94,7 +102,7 @@ export const DUNGEONS: Record<string, DungeonDef> = {
     ],
     entrance: [
       { items: "hookshot", likelihood: "always" },
-      { items: ["gold-scale", "iron-boots"], likelihood: "always" },
+      { items: "iron-boots", likelihood: "always" },
     ],
   },
   sh: {
@@ -123,11 +131,12 @@ export const DUNGEONS: Record<string, DungeonDef> = {
     interior: [
       { items: "mirror-shield", likelihood: "always" },
       { items: "strength-2", likelihood: "always" },
-      { items: "hookshot", likelihood: "sometimes" },
+      { items: "hookshot", likelihood: "always" },
       { items: ["boomerang", "slingshot", "bombchu"], likelihood: "sometimes" },
       { items: BOMBS, likelihood: "sometimes" },
       { items: "bow", likelihood: "sometimes" },
-      { items: ["dins-fire", "fire-arrows"], likelihood: "sometimes" },
+      { items: "zeldas-lullaby", likelihood: "sometimes" },
+      { items: ["fire-arrows", ["dins-fire", "magic"]], likelihood: "sometimes" },
     ],
     entrance: [
       {

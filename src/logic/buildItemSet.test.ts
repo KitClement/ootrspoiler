@@ -72,9 +72,7 @@ describe("buildItemSet", () => {
     expect(ids).toContain("hookshot");
   });
 
-  it("forces Silver Scale to Required when Gold Scale is needed", () => {
-    // Water required -> interior {iron-boots | gold-scale}. Gold Scale present
-    // means Silver Scale must be collected first.
+  it("requires Iron Boots (not scale) for Water", () => {
     const rewards = parseRewards("st st st st st st wa st st").codes;
     const chips = buildItemSet({
       entrances,
@@ -82,9 +80,29 @@ describe("buildItemSet", () => {
       rewards,
       allDungeons: false,
     });
-    const silver = chips.find((c) => c.itemId === "silver-scale");
-    expect(silver).toBeDefined();
-    expect(silver?.section).toBe("required");
+    const ids = chips.map((c) => c.itemId);
+    expect(ids).toContain("iron-boots");
+    expect(ids).not.toContain("gold-scale");
+    expect(ids).not.toContain("silver-scale");
+  });
+
+  it("collapses 'X or (Din's Fire and Magic)' to {X, Din's Fire} since Magic is guaranteed", () => {
+    // Spirit required. Its conditional fire requirement is
+    // (Fire Arrows) OR (Din's Fire AND Magic); Magic is always guaranteed, so
+    // the merged chips reduce to a Fire Arrows / Din's Fire either-or.
+    const rewards = parseRewards("st st st st st st st st sp").codes;
+    const chips = buildItemSet({
+      entrances,
+      dungeons,
+      rewards,
+      allDungeons: false,
+    });
+    const fire = chips.filter(
+      (c) => c.itemId === "fire-arrows" || c.itemId === "dins-fire",
+    );
+    expect(fire.map((c) => c.itemId).sort()).toEqual(["dins-fire", "fire-arrows"]);
+    // Both share an OR-group (neither is forced on its own).
+    expect(fire.every((c) => c.orGroup?.includes("fire-arrows"))).toBe(true);
   });
 
   it("forces lower Strength tiers to Required (Strength II -> Strength I)", () => {

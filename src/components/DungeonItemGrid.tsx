@@ -4,30 +4,50 @@ import { rewardColor } from "../data/rewards";
 import { ItemIcon } from "./ItemIcon";
 import type { ReqUnit } from "../logic/buildItemSet";
 
-function Unit({
-  unit,
+/** One AND-group: icons joined by "+", wrapped in parens when it has 2+ items. */
+function AndGroup({
+  items,
   obtained,
+  paren,
 }: {
-  unit: ReqUnit;
+  items: string[];
   obtained: Set<string>;
+  paren: boolean;
 }) {
-  const dim = unit.likelihood !== "always";
-  const isGroup = unit.items.length > 1;
+  const wrap = paren && items.length > 1;
   return (
-    <span
-      className={`inline-flex items-center gap-0.5 rounded px-0.5 ${
-        isGroup ? "bg-slate-700/30 ring-1 ring-slate-600/50" : ""
-      } ${dim ? "opacity-50" : ""}`}
-      title={unit.likelihood !== "always" ? unit.likelihood : undefined}
-    >
-      {isGroup && <span className="text-sm text-slate-500">(</span>}
-      {unit.items.map((id, i) => (
+    <span className="inline-flex items-center gap-0.5">
+      {wrap && <span className="text-xs text-slate-500">(</span>}
+      {items.map((id, i) => (
         <Fragment key={id}>
-          {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
+          {i > 0 && <span className="text-[10px] text-slate-400">+</span>}
           <ItemIcon itemId={id} obtained={obtained.has(id)} size={24} />
         </Fragment>
       ))}
-      {isGroup && <span className="text-sm text-slate-500">)</span>}
+      {wrap && <span className="text-xs text-slate-500">)</span>}
+    </span>
+  );
+}
+
+function Unit({ unit, obtained }: { unit: ReqUnit; obtained: Set<string> }) {
+  const dim = unit.likelihood !== "always";
+  const isOr = unit.options.length > 1;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded px-0.5 ${
+        isOr ? "bg-slate-700/30 ring-1 ring-slate-600/50" : ""
+      } ${dim ? "opacity-50" : ""}`}
+      title={unit.likelihood !== "always" ? unit.likelihood : undefined}
+    >
+      {isOr && <span className="text-sm text-slate-500">(</span>}
+      {unit.options.map((opt, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="text-[10px] text-slate-500">/</span>}
+          {/* Inner parens only needed to disambiguate an AND-group among OR options */}
+          <AndGroup items={opt} obtained={obtained} paren={isOr} />
+        </Fragment>
+      ))}
+      {isOr && <span className="text-sm text-slate-500">)</span>}
     </span>
   );
 }
@@ -86,7 +106,8 @@ export function DungeonItemGrid() {
       </div>
       <p className="mt-3 text-[11px] text-slate-500">
         Icons light up as you check items off in the route below. Faded items are
-        only sometimes required; “/” means any one of them works.
+        only sometimes required; “/” means any one of them works, “+” means all of
+        them together.
       </p>
     </section>
   );
